@@ -185,7 +185,7 @@
       </ul>
       <!-- CALLRAIL_NUMBER_SLOT: drop a CallRail local tracking number here later -->
     </div>
-    <form class="lead-form" action="https://formsubmit.co/tbusath@gmail.com" method="POST">
+    <form class="lead-form" data-quote-form action="https://formsubmit.co/tbusath@gmail.com" method="POST">
       <input type="hidden" name="_subject" value="Texarkana Septic Pumping lead — Emergency Septic Pumping">
       <input type="hidden" name="_template" value="table">
       <input type="hidden" name="_captcha" value="false">
@@ -223,7 +223,8 @@
       </div>
       <label>Property details<input type="text" name="property_details" placeholder="e.g., conventional tank, aerobic system, restaurant grease trap size, last pumped, TX or AR side"></label>
       <label>Project Notes<textarea name="project_notes" rows="4" placeholder="Anything else a local provider should know?"></textarea></label>
-      <button class="btn btn-primary" type="submit">Send My Quote Request</button>
+      <button class="btn btn-primary" type="submit"><span class="btn-spinner" aria-hidden="true"></span><span class="btn-label">Send My Quote Request</span></button>
+      <p class="form-status" role="status" aria-live="polite" hidden></p>
       <p class="fine">Submitting sends your request to our lead-matching desk. We are a quote-request and referral service, not the service provider. Please don't include payment details.</p>
     </form>
   </div>
@@ -254,5 +255,6 @@
     <p>&copy; 2026 Texarkana Septic Pumping. Quote requests only — no phone line is listed on this site yet.</p>
   </div>
 </footer>
+<script src="form.js" defer></script>
 </body>
 </html>
