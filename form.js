@@ -1,6 +1,8 @@
-/* Quote form UX: clear validation, instant sending feedback, native POST to FormSubmit as-is. */
+/* Quote form UX: clear validation, async submit to Web3Forms, redirect on success, inline error on failure. */
 (function () {
   "use strict";
+  var ENDPOINT = "https://api.web3forms.com/submit";
+  var TIMEOUT_MS = 15000;
   var forms = document.querySelectorAll("form[data-quote-form]");
   Array.prototype.forEach.call(forms, function (form) {
     var btn = form.querySelector('button[type="submit"]');
@@ -9,7 +11,7 @@
     var originalLabel = label ? label.textContent : "";
     // Use custom validation UI when JS is available; without JS the browser validates natively.
     form.setAttribute("novalidate", "novalidate");
-    var slowTimer = null, verySlowTimer = null, sending = false;
+    var sending = false;
 
     function setStatus(msg, kind) {
       if (!status) return;
@@ -33,9 +35,13 @@
 
     function resetButton() {
       sending = false;
-      clearTimeout(slowTimer); clearTimeout(verySlowTimer);
       if (btn) { btn.disabled = false; btn.classList.remove("is-sending"); btn.removeAttribute("aria-busy"); }
       if (label) label.textContent = originalLabel;
+    }
+
+    function fail(msg) {
+      resetButton();
+      setStatus(msg, "error");
     }
 
     form.addEventListener("input", function (e) {
@@ -82,35 +88,54 @@
       }
     });
 
+    function thanksUrl() {
+      var r = form.querySelector('input[name="redirect"]');
+      return (r && r.value) ? r.value : "thanks.html";
+    }
+
     form.addEventListener("submit", function (e) {
       if (sending) { e.preventDefault(); return; }
       clearInvalid();
-
       if (!form.checkValidity()) {
         e.preventDefault();
         showInvalid();
         return;
       }
-      // Valid: let the browser do the normal POST to FormSubmit, but show feedback immediately.
+      if (!window.fetch || !window.FormData || !window.AbortController) return; // fall back to native POST
+      e.preventDefault();
       sending = true;
-      if (btn) {
-        btn.classList.add("is-sending");
-        btn.setAttribute("aria-busy", "true");
-        // Disable after the submit has been dispatched so the button still counts as the submitter.
-        setTimeout(function () { if (sending && btn) btn.disabled = true; }, 0);
-      }
-      if (label) label.textContent = "Sending your request...";
+      if (btn) { btn.disabled = true; btn.classList.add("is-sending"); btn.setAttribute("aria-busy", "true"); }
+      if (label) label.textContent = "Sending...";
       setStatus("Sending your request...", "info");
-      slowTimer = setTimeout(function () {
-        setStatus("Still sending. Our form service can take up to a minute to respond, so please keep this page open.", "info");
-      }, 8000);
-      verySlowTimer = setTimeout(function () {
-        setStatus("This is taking longer than usual. If the page hasn't changed after a couple of minutes, check your connection and tap Send again.", "error");
-        if (btn) btn.disabled = false;
-        sending = false;
-        if (label) label.textContent = originalLabel;
-        if (btn) btn.classList.remove("is-sending");
-      }, 60000);
+
+      var controller = new AbortController();
+      var timedOut = false;
+      var timer = setTimeout(function () { timedOut = true; controller.abort(); }, TIMEOUT_MS);
+      var fd = new FormData(form);
+      // The redirect field is only for the no-JS fallback; remove it so the AJAX call returns JSON.
+      fd.delete("redirect");
+
+      fetch(ENDPOINT, { method: "POST", body: fd, headers: { "Accept": "application/json" }, signal: controller.signal })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            return { ok: res.ok, data: data || {} };
+          });
+        })
+        .then(function (r) {
+          clearTimeout(timer);
+          if (r.ok && r.data.success) {
+            setStatus("Sent! Taking you to the confirmation page...", "info");
+            window.location.href = thanksUrl();
+          } else {
+            fail("Sorry, your request could not be sent" + (r.data && r.data.message ? " (" + r.data.message + ")" : "") + ". Please check your details and tap Send again.");
+          }
+        })
+        .catch(function () {
+          clearTimeout(timer);
+          fail(timedOut
+            ? "Sorry, sending timed out. Please check your connection and tap Send again."
+            : "Sorry, your request could not be sent because of a network error. Please check your connection and tap Send again.");
+        });
     });
 
     // If the user comes back with the Back button, restore the form.

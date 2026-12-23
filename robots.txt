@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /thank-you.html
+Disallow: /thanks.html
 
 Sitemap: https://tbusath.github.io/texarkana-septic-pumping/sitemap.xml
