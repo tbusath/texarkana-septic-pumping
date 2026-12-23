@@ -117,17 +117,22 @@
 
       fetch(ENDPOINT, { method: "POST", body: fd, headers: { "Accept": "application/json" }, signal: controller.signal })
         .then(function (res) {
-          return res.json().catch(function () { return {}; }).then(function (data) {
-            return { ok: res.ok, data: data || {} };
+          // Web3Forms returns JSON for JSON bodies, but an HTML page for multipart FormData.
+          // Parse JSON when possible; otherwise fall back to the HTTP status (200 = delivered).
+          return res.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (err) { data = null; }
+            return { ok: res.ok, data: data };
           });
         })
         .then(function (r) {
           clearTimeout(timer);
-          if (r.ok && r.data.success) {
+          var succeeded = r.ok && (r.data ? r.data.success === true : true);
+          if (succeeded) {
             setStatus("Sent! Taking you to the confirmation page...", "info");
             window.location.href = thanksUrl();
           } else {
-            fail("Sorry, your request could not be sent" + (r.data && r.data.message ? " (" + r.data.message + ")" : "") + ". Please check your details and tap Send again.");
+            fail("Sorry, your request could not be sent" + (r.data && r.data.message && typeof r.data.message === "string" ? " (" + r.data.message + ")" : "") + ". Please check your details and tap Send again.");
           }
         })
         .catch(function () {
